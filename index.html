@@ -36677,6 +36677,7 @@ var __async = (__this, __arguments, generator) => {
     const issueRecords = Array.isArray(project?.issues) ? project.issues : [];
     const plans = project?.monitoringPlan && typeof project.monitoringPlan === "object" ? project.monitoringPlan : {};
     const suitePlans = plans.suites && typeof plans.suites === "object" ? plans.suites : {};
+    const responsibleCatalog = getDashboardProjectAssignees(project);
     const activeCycle = project?.qaCyclesEnabled ? getActiveExecutionCycle(project) : null;
     const scopedCases = activeCycle ? getCasesInCycleScope(activeCycle, cases) : cases;
     const { counts, total, executed, evaluated, executionPercent, approvalPercent, failurePercent } =
@@ -36711,7 +36712,9 @@ var __async = (__this, __arguments, generator) => {
       return {
         suiteId: suite.id,
         suiteName: suite.name,
-        responsible: plan.responsible || activeCycle?.tester || "",
+        responsible: plan.responsible && responsibleCatalog.includes(plan.responsible)
+          ? plan.responsible
+          : responsibleCatalog[0] || activeCycle?.tester || "",
         plannedEnd,
         realEnd,
         plannedCases: plannedCases > 0 ? plannedCases : suiteCases.length,
@@ -36774,10 +36777,15 @@ var __async = (__this, __arguments, generator) => {
       <div class="monitoring-kpi"><strong>${data.summary.executionPercent}%</strong><span>Avance ejecución</span></div>
       <div class="monitoring-kpi"><strong>${data.summary.approvalPercent === null ? "—" : `${data.summary.approvalPercent}%`}</strong><span>Tasa de éxito</span></div>`;
 
+    const responsibleCatalog = getDashboardProjectAssignees(project);
     scheduleNode.innerHTML = data.schedule.length ? data.schedule.map((row) => `
       <tr>
         <td><strong>${escapeHtml(row.suiteName)}</strong></td>
-        <td><input type="text" maxlength="80" value="${escapeHtml(row.responsible)}" data-monitor-responsible="${escapeHtml(row.suiteId)}" aria-label="Responsable de ${escapeHtml(row.suiteName)}" /></td>
+        <td><select data-monitor-responsible="${escapeHtml(row.suiteId)}" aria-label="Responsable de ${escapeHtml(row.suiteName)}">
+          <option value="">Sin asignar</option>
+          ${responsibleCatalog.map((name) => `<option value="${escapeHtml(name)}"${name === row.responsible ? " selected" : ""}>${escapeHtml(name)}</option>`).join("")}
+          ${row.responsible && !responsibleCatalog.includes(row.responsible) ? `<option value="${escapeHtml(row.responsible)}" selected>${escapeHtml(row.responsible)}</option>` : ""}
+        </select></td>
         <td><input type="date" value="${escapeHtml(row.plannedEnd)}" data-monitor-planned-end="${escapeHtml(row.suiteId)}" /></td>
         <td><input type="date" value="${escapeHtml(row.realEnd)}" data-monitor-real-end="${escapeHtml(row.suiteId)}" /></td>
         <td><input type="number" min="0" value="${row.plannedCases}" data-monitor-planned-cases="${escapeHtml(row.suiteId)}" /></td>

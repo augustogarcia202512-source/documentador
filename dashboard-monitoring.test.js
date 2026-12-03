@@ -27,6 +27,7 @@ function buildData(project, cases) {
       failurePercent: records.length ? Math.round(records.filter((item) => item.executionStatus === 'failed').length / records.length * 100) : 0,
     }),
     getCaseExecutionStatus: (item) => item.executionStatus,
+    getDashboardProjectAssignees: (project) => Array.isArray(project.issueAssignees) ? project.issueAssignees : [],
     getDashboardIssueCase: () => null,
     formatDashboardIssueDate: () => '2026-12-02',
   };
@@ -40,6 +41,7 @@ function buildData(project, cases) {
 test('monitoring data summarizes suites and open issue deviations', () => {
   const project = {
     suites: [{ id: 'suite-1', name: 'Suite Login' }],
+    issueAssignees: ['Analista QA', 'Líder QA'],
     monitoringPlan: { suites: { 'suite-1': { responsible: 'Analista QA', plannedEnd: '2026-12-20', plannedCases: 5 } } },
     issues: [{ id: 'issue-1', suiteId: 'suite-1', displayId: 'TC-01', findingTitle: 'Error de autenticación', severity: 'High', priority: 'High', status: 'Open', assignee: 'Analista QA' }],
   };
@@ -65,4 +67,6 @@ test('monitoring dashboard export is present with three spreadsheet sheets', () 
   assert.match(html, /const suiteWorksheets = suites\.map/);
   assert.match(html, /suiteSheetName\(suite\.name/);
   assert.match(html, /"Bug ID \/ notas"/);
+  assert.match(html, /<select data-monitor-responsible=/);
+  assert.match(html, /getDashboardProjectAssignees\(project\)/);
 });
