@@ -62,4 +62,7 @@ test('monitoring dashboard export is present with three spreadsheet sheets', () 
   assert.match(html, /worksheet\("Resumen"/);
   assert.match(html, /worksheet\("Cronograma"/);
   assert.match(html, /worksheet\("Desviaciones"/);
+  assert.match(html, /const suiteWorksheets = suites\.map/);
+  assert.match(html, /suiteSheetName\(suite\.name/);
+  assert.match(html, /"Bug ID \/ notas"/);
 });

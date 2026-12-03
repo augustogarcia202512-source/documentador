@@ -36833,9 +36833,60 @@ var __async = (__this, __arguments, generator) => {
       ...data.schedule.map((row) => [row.suiteName, row.responsible, row.plannedEnd, row.realEnd, row.plannedCases, row.executedCases, row.compliance, row.status])];
     const deviationRows = [["Fecha corte", "Suite afectada", "Caso / Issue", "Causa", "Impacto", "Acción de control", "Responsable", "Estado acción"],
       ...data.deviations.map((row) => [row.cutOffDate, row.suiteName, row.caseId, row.cause, row.impact, row.action, row.responsible, row.status])];
+
+    const suiteSheetName = (name, index) => {
+      const clean = String(name || `Suite ${index + 1}`).replace(/[\\/:*?[\]]/g, " ").replace(/\s+/g, " ").trim();
+      const base = clean.slice(0, 27) || `Suite ${index + 1}`;
+      return `${base}`.slice(0, 31);
+    };
+    const uniqueSuiteName = (name, used) => {
+      let candidate = name;
+      let suffix = 2;
+      while (used.has(candidate.toLocaleLowerCase())) {
+        const prefix = name.slice(0, 31 - String(suffix).length - 1);
+        candidate = `${prefix}-${suffix++}`;
+      }
+      used.add(candidate.toLocaleLowerCase());
+      return candidate;
+    };
+    const suites = Array.isArray(project.suites) ? project.suites : [];
+    const projectCases = typeof getActiveProjectCases === "function" ? getActiveProjectCases() : [];
+    const usedNames = new Set(["resumen", "cronograma", "desviaciones"]);
+    const suiteWorksheets = suites.map((suite, index) => {
+      const sheetName = uniqueSuiteName(suiteSheetName(suite.name, index), usedNames);
+      const casesInSuite = projectCases.filter((caseRecord) => caseRecord.suiteId === suite.id);
+      const title = `${String(suite.name || "Suite").toUpperCase()} — CRITERIO DE ENTRADA`;
+      const suiteRows = [
+        [title, "", "", "", "", "", "", ""],
+        ["Validación rápida de los casos críticos. Completa el estado y las notas antes de cerrar.", "", "", "", "", "", "", ""],
+        [],
+        ["ID", "Módulo", "Caso crítico (camino feliz)", "Pasos rápidos", "Resultado esperado", "Estado", "Fecha ejecución", "Bug ID / notas"],
+        ...casesInSuite.map((caseRecord, caseIndex) => {
+          const status = getCaseExecutionStatus(caseRecord);
+          const statusLabel = status === "pass" ? "Aprobado" : status === "failed" ? "Fallido" : status === "blocked" ? "Bloqueado" : status === "in-progress" ? "En curso" : "Pendiente";
+          const steps = Array.isArray(caseRecord.steps) ? caseRecord.steps : [];
+          const quickSteps = steps.map((step, stepIndex) => `${stepIndex + 1}. ${String(step.description || step.title || step.comment || "Ejecutar paso").trim()}`).join("\n");
+          const relatedIssue = (Array.isArray(project.issues) ? project.issues : []).find((issue) =>
+            issue.testId === caseRecord.caseId || issue.formName === caseRecord.description || issue.caseId === caseRecord.qaId
+          );
+          return [
+            caseRecord.caseId || `TC-${caseIndex + 1}`,
+            suite.name || "",
+            caseRecord.description || caseRecord.formName || "Caso crítico",
+            quickSteps,
+            caseRecord.expectedResult || "",
+            statusLabel,
+            caseRecord.fecha || "",
+            relatedIssue?.displayId ? `${relatedIssue.displayId}${relatedIssue.findingTitle ? ` · ${relatedIssue.findingTitle}` : ""}` : "",
+          ];
+        }),
+      ];
+      return worksheet(sheetName, suiteRows);
+    });
+
     const workbook = `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
       <Styles><Style ss:ID="Header"><Interior ss:Color="#1F3A5F" ss:Pattern="Solid"/><Font ss:Color="#FFFFFF" ss:Bold="1"/></Style><Style ss:ID="Text"><Alignment ss:Vertical="Top" ss:WrapText="1"/></Style><Style ss:ID="Number"/></Styles>
-      ${worksheet("Resumen", summaryRows)}${worksheet("Cronograma", scheduleRows)}${worksheet("Desviaciones", deviationRows)}
+      ${worksheet("Resumen", summaryRows)}${worksheet("Cronograma", scheduleRows)}${worksheet("Desviaciones", deviationRows)}${suiteWorksheets.join("")}
     </Workbook>`;
     downloadDashboardIssueFile("\uFEFF" + workbook, "application/vnd.ms-excel", `Monitoreo_${sanitizeFilenamePart(project.name, "proyecto")}.xls`);
   }
