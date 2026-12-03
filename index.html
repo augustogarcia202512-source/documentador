@@ -1193,7 +1193,7 @@
   .qa-suite-progress-track span { display: block; height: 100%; }
   .qa-metrics-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; color: #718096; font-size: 9px; }
   .qa-metrics-legend i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; }
-  @media (max-width: 720px) { .qa-metrics-panel { grid-template-columns: 1fr; } }
+  @media (max-width: 720px) { .qa-metrics-panel { grid-template-columns: 1fr; } .monitoring-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .dashboard-issue-kpi { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 8px; }
   .dashboard-issue-kpi strong { font-size: 26px; }
   .dashboard-issue-kpi span { color: #9fb0c4; font-size: 11px; }
@@ -1722,6 +1722,28 @@
   .dashboard-metric-label { color: var(--text-faint); font-size: 9px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
   .dashboard-metric-value { margin-top: 9px; font-size: 27px; line-height: 1; font-weight: 800; letter-spacing: -.04em; }
   .dashboard-metric-hint { margin-top: 7px; color: var(--text-muted); font-size: 10px; overflow-wrap: anywhere; }
+  #dashboardMonitoring { margin-top: 18px; }
+  #dashboardMonitoring .qa-panel-header { box-shadow: inset 0 -3px 0 rgba(200, 61, 50, 0.9); }
+  .monitoring-panel-summary { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+  .monitoring-export-btn { min-height: 34px; padding: 7px 10px; border: 1px solid rgba(255,255,255,.32); border-radius: 7px; background: rgba(255,255,255,.12); color: #fff; font-size: 11px; font-weight: 800; cursor: pointer; }
+  .monitoring-export-btn:hover { background: rgba(255,255,255,.19); }
+  .monitoring-export-btn:disabled { opacity: .55; cursor: wait; }
+  .monitoring-body { padding: 12px 18px 18px; }
+  .monitoring-section-title { margin: 12px 0 7px; color: #263445; font-size: 12px; }
+  .monitoring-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; }
+  .monitoring-kpi { padding: 10px; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--panel-2); }
+  .monitoring-kpi strong { display: block; font-size: 20px; }
+  .monitoring-kpi span { color: var(--text-muted); font-size: 9px; }
+  .monitoring-table-wrap { overflow-x: auto; }
+  .monitoring-table { width: 100%; border-collapse: collapse; font-size: 10px; }
+  .monitoring-table th, .monitoring-table td { padding: 7px 8px; border: 1px solid var(--line-soft); text-align: left; vertical-align: middle; }
+  .monitoring-table th { background: #203e66; color: #fff; }
+  .monitoring-table input, .monitoring-table select { min-width: 110px; box-sizing: border-box; padding: 5px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--text); font: 10px var(--sans); }
+  .monitoring-status { display: inline-block; padding: 3px 7px; border-radius: 999px; font-weight: 800; }
+  .monitoring-status.ok { background: #dff4e7; color: #126d3b; }
+  .monitoring-status.risk { background: #fff0d6; color: #8a5a00; }
+  .monitoring-status.late { background: #fde4e2; color: #ad322a; }
+  .monitoring-status.progress { background: #e5f0fb; color: #1f5f98; }
   .metric-blue { color: #2f83c4; }
   .metric-green { color: #1d9b5f; }
   .metric-red { color: #da5148; }
@@ -2830,6 +2852,33 @@
             <div class="dashboard-metric-hint">Marcados como fallo</div>
             <div class="dashboard-metric-hint" id="metricFailuresScope">Proyecto · modo actual</div>
           </article>
+        </section>
+
+        <section class="qa-panel" id="dashboardMonitoring" aria-labelledby="dashboardMonitoringTitle">
+          <div class="qa-panel-header">
+            <div class="qa-panel-title" id="dashboardMonitoringTitle">MONITOREO Y CONTROL DE PRUEBAS</div>
+            <div class="monitoring-panel-summary">
+              <span class="qa-panel-summary">Resumen automático por suite</span>
+              <button class="monitoring-export-btn" id="dashboardMonitoringExportBtn" type="button">Exportar Excel</button>
+            </div>
+          </div>
+          <div class="monitoring-body">
+          <div class="monitoring-summary" id="dashboardMonitoringSummary" aria-live="polite"></div>
+          <h3 class="monitoring-section-title">Seguimiento del cronograma</h3>
+          <div class="monitoring-table-wrap">
+            <table class="monitoring-table">
+              <thead><tr><th>Fase / suite</th><th>Responsable</th><th>Fecha fin plan</th><th>Fecha fin real</th><th>Casos plan</th><th>Casos ejecutados</th><th>% cumplimiento</th><th>Estado</th></tr></thead>
+              <tbody id="dashboardMonitoringSchedule"></tbody>
+            </table>
+          </div>
+          <h3 class="monitoring-section-title">Bitácora de desviaciones y acciones de control</h3>
+          <div class="monitoring-table-wrap">
+            <table class="monitoring-table">
+              <thead><tr><th>Fecha corte</th><th>Suite afectada</th><th>Caso / issue</th><th>Causa de la desviación</th><th>Impacto</th><th>Acción de control aplicada</th><th>Responsable</th><th>Estado acción</th></tr></thead>
+              <tbody id="dashboardMonitoringDeviations"></tbody>
+            </table>
+          </div>
+          </div>
         </section>
 
         <section class="qa-panel" id="qaPanel" aria-label="Casos QA" tabindex="-1">
@@ -36623,6 +36672,174 @@ var __async = (__this, __arguments, generator) => {
     showTransientStatus("Nota eliminada.", 3000);
   }
 
+  function buildMonitoringDashboardData(project, cases) {
+    const suites = Array.isArray(project?.suites) ? project.suites : [];
+    const issueRecords = Array.isArray(project?.issues) ? project.issues : [];
+    const plans = project?.monitoringPlan && typeof project.monitoringPlan === "object" ? project.monitoringPlan : {};
+    const suitePlans = plans.suites && typeof plans.suites === "object" ? plans.suites : {};
+    const activeCycle = project?.qaCyclesEnabled ? getActiveExecutionCycle(project) : null;
+    const scopedCases = activeCycle ? getCasesInCycleScope(activeCycle, cases) : cases;
+    const { counts, total, executed, evaluated, executionPercent, approvalPercent, failurePercent } =
+      getQaCaseStatusCounts(scopedCases, getCaseExecutionStatus);
+
+    const schedule = suites.map((suite) => {
+      const plan = suitePlans[suite.id] && typeof suitePlans[suite.id] === "object" ? suitePlans[suite.id] : {};
+      const suiteCases = scopedCases.filter((caseRecord) => caseRecord.suiteId === suite.id);
+      const suiteExecuted = suiteCases.filter((caseRecord) => !["not-executed", "blocked"].includes(getCaseExecutionStatus(caseRecord))).length;
+      const plannedCases = Number(plan.plannedCases);
+      const denominator = plannedCases > 0 ? plannedCases : suiteCases.length;
+      const compliance = denominator > 0 ? Math.round((suiteExecuted / denominator) * 100) : 0;
+      const today = new Date();
+      today.setHours(23, 59, 59, 999);
+      const plannedEnd = plan.plannedEnd || "";
+      const realEnd = plan.realEnd || "";
+      let status = "En tiempo";
+      let statusClass = "ok";
+      if (!plannedEnd) {
+        status = "Pendiente";
+        statusClass = "progress";
+      } else if (suiteExecuted < suiteCases.length && new Date(`${plannedEnd}T23:59:59`) < today) {
+        status = "Atrasado";
+        statusClass = "late";
+      } else if (suiteExecuted < suiteCases.length) {
+        status = "En seguimiento";
+        statusClass = "progress";
+      } else if (plannedEnd && realEnd && new Date(`${realEnd}T23:59:59`) > new Date(`${plannedEnd}T23:59:59`)) {
+        status = "Atrasado";
+        statusClass = "risk";
+      }
+      return {
+        suiteId: suite.id,
+        suiteName: suite.name,
+        responsible: plan.responsible || activeCycle?.tester || "",
+        plannedEnd,
+        realEnd,
+        plannedCases: plannedCases > 0 ? plannedCases : suiteCases.length,
+        executedCases: suiteExecuted,
+        compliance,
+        status,
+        statusClass,
+      };
+    });
+
+    const deviations = issueRecords
+      .filter((issue) => issue.status !== "Closed")
+      .map((issue) => {
+        const relatedCase = getDashboardIssueCase(issue, project);
+        const suiteId = issue.suiteId || relatedCase?.suiteId || "";
+        const suiteName = suites.find((suite) => suite.id === suiteId)?.name || "Sin suite";
+        const latestComment = Array.isArray(issue.comments) ? issue.comments.slice().sort((a, b) => (b.at || 0) - (a.at || 0))[0] : null;
+        return {
+          cutOffDate: formatDashboardIssueDate(issue.createdAt),
+          suiteName,
+          caseId: issue.displayId || issue.testId || issue.formName || "Issue",
+          cause: issue.findingTitle || issue.observation || "Pendiente de análisis",
+          impact: `${issue.severity || "Medium"} · ${issue.priority || "Medium"}${issue.priority ? "" : ""}`,
+          action: latestComment?.text || "Pendiente de acción",
+          responsible: issue.assignee || "Sin asignar",
+          status: issue.status === "Open" ? "Pendiente" : issue.status === "In Progress" ? "En progreso" : issue.status === "Resolved" ? "Completado" : issue.status,
+        };
+      });
+
+    const lateCount = schedule.filter((row) => row.statusClass === "late" || row.statusClass === "risk").length;
+    const summary = {
+      designed: total,
+      executed,
+      approved: counts.pass,
+      failed: counts.failed,
+      blocked: counts.blocked,
+      pending: total - executed,
+      executionPercent,
+      approvalPercent: evaluated ? approvalPercent : null,
+      failurePercent,
+      lateCount,
+      deviationCount: deviations.length,
+    };
+    return { summary, schedule, deviations };
+  }
+
+  async function renderDashboardMonitoring(project, cases) {
+    const summaryNode = document.getElementById("dashboardMonitoringSummary");
+    const scheduleNode = document.getElementById("dashboardMonitoringSchedule");
+    const deviationsNode = document.getElementById("dashboardMonitoringDeviations");
+    if (!summaryNode || !scheduleNode || !deviationsNode) return;
+    const data = buildMonitoringDashboardData(project, cases);
+    summaryNode.innerHTML = `
+      <div class="monitoring-kpi"><strong>${data.summary.designed}</strong><span>Total casos diseñados</span></div>
+      <div class="monitoring-kpi"><strong>${data.summary.executed}</strong><span>Casos ejecutados</span></div>
+      <div class="monitoring-kpi"><strong>${data.summary.approved}</strong><span>Aprobados</span></div>
+      <div class="monitoring-kpi"><strong>${data.summary.failed}</strong><span>Fallidos</span></div>
+      <div class="monitoring-kpi"><strong>${data.summary.blocked}</strong><span>Bloqueados</span></div>
+      <div class="monitoring-kpi"><strong>${data.summary.pending}</strong><span>Pendientes</span></div>
+      <div class="monitoring-kpi"><strong>${data.summary.executionPercent}%</strong><span>Avance ejecución</span></div>
+      <div class="monitoring-kpi"><strong>${data.summary.approvalPercent === null ? "—" : `${data.summary.approvalPercent}%`}</strong><span>Tasa de éxito</span></div>`;
+
+    scheduleNode.innerHTML = data.schedule.length ? data.schedule.map((row) => `
+      <tr>
+        <td><strong>${escapeHtml(row.suiteName)}</strong></td>
+        <td><input type="text" maxlength="80" value="${escapeHtml(row.responsible)}" data-monitor-responsible="${escapeHtml(row.suiteId)}" aria-label="Responsable de ${escapeHtml(row.suiteName)}" /></td>
+        <td><input type="date" value="${escapeHtml(row.plannedEnd)}" data-monitor-planned-end="${escapeHtml(row.suiteId)}" /></td>
+        <td><input type="date" value="${escapeHtml(row.realEnd)}" data-monitor-real-end="${escapeHtml(row.suiteId)}" /></td>
+        <td><input type="number" min="0" value="${row.plannedCases}" data-monitor-planned-cases="${escapeHtml(row.suiteId)}" /></td>
+        <td>${row.executedCases}</td>
+        <td><strong>${row.compliance}%</strong></td>
+        <td><span class="monitoring-status ${row.statusClass}">${escapeHtml(row.status)}</span></td>
+      </tr>`).join("") : '<tr><td colspan="8">Crea una suite para comenzar el seguimiento.</td></tr>';
+
+    scheduleNode.querySelectorAll("input").forEach((input) => {
+      input.addEventListener("change", async () => {
+        const suiteId = input.dataset.monitorResponsible || input.dataset.monitorPlannedEnd || input.dataset.monitorRealEnd || input.dataset.monitorPlannedCases;
+        if (!suiteId) return;
+        const row = input.closest("tr");
+        if (!row) return;
+        if (!project.monitoringPlan) project.monitoringPlan = {};
+        if (!project.monitoringPlan.suites) project.monitoringPlan.suites = {};
+        project.monitoringPlan.suites[suiteId] = {
+          responsible: row.querySelector("[data-monitor-responsible]").value.trim(),
+          plannedEnd: row.querySelector("[data-monitor-planned-end]").value,
+          realEnd: row.querySelector("[data-monitor-real-end]").value,
+          plannedCases: Number(row.querySelector("[data-monitor-planned-cases]").value) || 0,
+        };
+        if (await saveProjectsToDB()) renderDashboard();
+        else showTransientStatus("No se pudo guardar el plan de cronograma.", 4000);
+      });
+    });
+
+    deviationsNode.innerHTML = data.deviations.length ? data.deviations.map((row) => `
+      <tr>
+        <td>${escapeHtml(row.cutOffDate)}</td><td>${escapeHtml(row.suiteName)}</td><td>${escapeHtml(row.caseId)}</td>
+        <td>${escapeHtml(row.cause)}</td><td>${escapeHtml(row.impact)}</td><td>${escapeHtml(row.action)}</td>
+        <td>${escapeHtml(row.responsible)}</td><td>${escapeHtml(row.status)}</td>
+      </tr>`).join("") : '<tr><td colspan="8">Sin desviaciones abiertas.</td></tr>';
+  }
+
+  function downloadMonitoringDashboardExcel(project, data) {
+    const xmlEscape = (value) => escapeHtml(String(value ?? "")).replace(/&#x27;/g, "&apos;");
+    const worksheet = (name, rows) => {
+      const rowXml = rows.map((row, rowIndex) => `<Row>${row.map((value, columnIndex) => {
+        const isNumber = typeof value === "number";
+        return `<Cell ss:StyleID="${rowIndex === 0 ? "Header" : (isNumber ? "Number" : "Text")}"><Data ss:Type="${isNumber ? "Number" : "String"}">${xmlEscape(value)}</Data></Cell>`;
+      }).join("")}</Row>`).join("");
+      return `<Worksheet ss:Name="${xmlEscape(name)}"><Table>${rowXml}</Table></Worksheet>`;
+    };
+    const summaryRows = [
+      ["Indicador", "Valor"],
+      ["Total casos diseñados", data.summary.designed], ["Casos ejecutados", data.summary.executed],
+      ["Aprobados", data.summary.approved], ["Fallidos", data.summary.failed], ["Bloqueados", data.summary.blocked],
+      ["Pendientes", data.summary.pending], ["Avance ejecución (%)", data.summary.executionPercent],
+      ["Tasa de éxito (%)", data.summary.approvalPercent ?? 0], ["Desviaciones abiertas", data.summary.deviationCount],
+    ];
+    const scheduleRows = [["Fase / Suite", "Responsable", "Fecha fin planificada", "Fecha fin real", "Casos planificados", "Casos ejecutados", "% Cumplimiento", "Estado"],
+      ...data.schedule.map((row) => [row.suiteName, row.responsible, row.plannedEnd, row.realEnd, row.plannedCases, row.executedCases, row.compliance, row.status])];
+    const deviationRows = [["Fecha corte", "Suite afectada", "Caso / Issue", "Causa", "Impacto", "Acción de control", "Responsable", "Estado acción"],
+      ...data.deviations.map((row) => [row.cutOffDate, row.suiteName, row.caseId, row.cause, row.impact, row.action, row.responsible, row.status])];
+    const workbook = `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+      <Styles><Style ss:ID="Header"><Interior ss:Color="#1F3A5F" ss:Pattern="Solid"/><Font ss:Color="#FFFFFF" ss:Bold="1"/></Style><Style ss:ID="Text"><Alignment ss:Vertical="Top" ss:WrapText="1"/></Style><Style ss:ID="Number"/></Styles>
+      ${worksheet("Resumen", summaryRows)}${worksheet("Cronograma", scheduleRows)}${worksheet("Desviaciones", deviationRows)}
+    </Workbook>`;
+    downloadDashboardIssueFile("\uFEFF" + workbook, "application/vnd.ms-excel", `Monitoreo_${sanitizeFilenamePart(project.name, "proyecto")}.xls`);
+  }
+
   function renderDashboard() {
     if (!projects.length) return;
     const project = projects.find((item) => item.id === activeProjectId) || projects[0];
@@ -36661,6 +36878,21 @@ var __async = (__this, __arguments, generator) => {
     setProgressBar("progressExecution", executionPercent);
     setProgressBar("progressApproval", approvalPercent);
     setProgressBar("progressFailures", failurePercent);
+    if (typeof renderDashboardMonitoring === "function") renderDashboardMonitoring(project, cases);
+
+    const exportButton = document.getElementById("dashboardMonitoringExportBtn");
+    if (exportButton && typeof exportButton.addEventListener === "function") {
+      if (!exportButton.dataset) exportButton.dataset = {};
+      if (!exportButton.dataset.bound) {
+        exportButton.dataset.bound = "true";
+        exportButton.addEventListener("click", () => {
+          const activeProject = projects.find((item) => item.id === activeProjectId);
+          if (!activeProject) return;
+          const data = buildMonitoringDashboardData(activeProject, getActiveProjectCases());
+          downloadMonitoringDashboardExcel(activeProject, data);
+        });
+      }
+    }
 
     const people = [...new Set(cases.map((item) => String(item.tester || "").trim()).filter(Boolean))];
     const teamList = document.getElementById("dashboardTeamList");
